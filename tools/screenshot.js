@@ -1,0 +1,4 @@
+const {chromium}=require('playwright'),fs=require('fs');(async()=>{const b=await chromium.launch(),p=await b.newPage({viewport:{width:1080,height:800},deviceScaleFactor:2});
+await p.goto('file://'+require('path').resolve(process.argv[2]));const D=(process.argv[4]||'node_modules/@fontsource')+'/';const fs_=fs.readdirSync(D,{recursive:true});let css='';
+for(const w of [400,700])for(const [f,n] of [['Noto Sans',`noto-sans-latin-${w}-normal.woff2`],['Noto Sans Thai',`noto-sans-thai-thai-${w}-normal.woff2`]]){const q=fs_.find(x=>x.endsWith('/'+n));css+=`@font-face{font-family:'${f}';font-weight:${w};src:url(data:font/woff2;base64,${fs.readFileSync(D+q,'base64')})}`}
+await p.addStyleTag({content:css});await p.evaluate(()=>document.fonts.ready);await p.waitForTimeout(400);await p.screenshot({path:process.argv[3],fullPage:true});await b.close()})()

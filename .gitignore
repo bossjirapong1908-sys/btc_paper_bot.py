@@ -1,0 +1,4 @@
+btc_report.html
+__pycache__/
+node_modules/
+.env
