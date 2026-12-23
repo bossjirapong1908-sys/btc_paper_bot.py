@@ -4,7 +4,7 @@
 
 - `btc_paper_bot.py` – สคริปต์ต้นฉบับ
 - `btc_paper_bot_v2.py` – ทุนบอทละ $20 ตั้งตัวคูณเอง และสร้างรายงาน `btc_report.html`
-- `btc_report.png` – ภาพรายงาน ณ 24/12/2026 00:00 น.
+- `btc_report.png` – ภาพรายงาน ณ 24/12/2026 00:30 น.
 - `tools/compare_v1_v2.py` – เทียบจังหวะเข้าออกของสองเวอร์ชันด้วยข้อมูลจำลอง
 - `tools/screenshot.js` – แปลงรายงานเป็น PNG
 
