@@ -8,6 +8,22 @@
 - `tools/compare_v1_v2.py` – เทียบจังหวะเข้าออกของสองเวอร์ชันด้วยข้อมูลจำลอง
 - `tools/screenshot.js` – แปลงรายงานเป็น PNG
 
+## รุ่น 3
+
+- `btc_paper_bot_v3.py` – วิธีใหม่ที่ผ่านการคัดด้วยข้อมูลจริงปี 2018–2026 เสี่ยง 2% ต่อไม้ สร้าง `btc_report_v3.html`
+- `btc_report_v3.png` – ภาพผลคัดเลือก ณ 24/12/2026
+- `research/strategies.py` – วิธีเทรดทั้ง 6 และเครื่องจำลอง
+- `research/evolve.py` – เลือกค่าจาก 2018–2024 แล้วสอบกับ 2025–ปัจจุบัน
+- `research/test_no_lookahead.py` – ตรวจว่าสัญญาณไม่ใช้ข้อมูลอนาคต
+
+```
+python btc_paper_bot_v3.py
+# ทำผลคัดเลือกใหม่
+cd research && python download.py m15.pkl && python evolve.py m15.pkl && python test_no_lookahead.py m15.pkl
+```
+
+ไม่ควรปรับค่าซ้ำโดยดูผลช่วงสอบ เพราะช่วงสอบจะไม่ใช่ข้อมูลที่ไม่เคยเห็นอีกต่อไป
+
 ## วิธีรัน
 
 ```

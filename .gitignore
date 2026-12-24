@@ -2,3 +2,5 @@ btc_report.html
 __pycache__/
 node_modules/
 .env
+btc_report_v3.html
+*.pkl
