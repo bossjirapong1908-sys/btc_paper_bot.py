@@ -24,7 +24,7 @@ npx playwright install chromium
 node tools/screenshot.js btc_report.html btc_report.png
 ```
 
-รอบทดสอบกำหนดตายตัวใน `START` / `END` ส่วนทุน ความเสี่ยงต่อไม้ และเพดานตัวคูณอยู่ที่บรรทัด `CAPITAL,RISK,MAX_LEV`
+รอบทดสอบกำหนดใน `START` / `END` (v2 จบสิ้นวันอาทิตย์ 27/12/2026 ส่วนต้นฉบับจบ 24/12 14:00) ส่วนทุน ความเสี่ยงต่อไม้ และเพดานตัวคูณอยู่ที่บรรทัด `CAPITAL,RISK,MAX_LEV`
 
 ## ข้อจำกัดที่รู้แล้ว (ยังไม่ได้แก้)
 

@@ -2,7 +2,7 @@ import math, os, requests, pandas as pd, numpy as np
 CAPITAL,RISK,MAX_LEV=20.0,5.0,50  # ทุนต่อบอท, เสี่ยงต่อไม้ ($), เพดานตัวคูณ
 BKK='Asia/Bangkok'
 T=lambda s: pd.Timestamp(s,tz=BKK)
-START,END=T('2026-12-23 21:30'),T('2026-12-24 14:00')
+START,END=T('2026-12-23 21:30'),T('2026-12-28 00:00')  # จบสิ้นวันอาทิตย์ที่ 27
 def load():
     r=requests.get('https://data-api.binance.vision/api/v3/klines',params=dict(
         symbol='BTCUSDT',interval='15m',limit=1000,endTime=int(END.timestamp()*1000)-1),timeout=20)
@@ -28,6 +28,10 @@ def prep(d):
     a=d[d.index>=day.h.idxmax()]
     d['vwap']=((a.h+a.l+a.c)/3*a.v).cumsum()/a.v.cumsum()
     return d
+
+def morning(d,now):
+    day=now.normalize()
+    return d[(d.index>=day+pd.Timedelta('7h'))&(d.index<day+pd.Timedelta('8h'))]
 
 def signal(n,d,i,s):
     b,q=d.iloc[i],d.iloc[i-1]; now=d.index[i]
@@ -55,8 +59,8 @@ def signal(n,d,i,s):
             hold=side*((b.l if side==1 else b.h)-b.vwap)>=0
             if cross and hold and side*(b.c-b.vwap)>0:
                 e=b.c; return side,e,e*(1-side*.008),e*(1+side*.012),e*(1+side*.02),False
-    if n==6 and T('2026-12-24 08:00')<=now<T('2026-12-24 12:00'):
-        r=d[(d.index>=T('2026-12-24 07:00'))&(d.index<T('2026-12-24 08:00'))]
+    if n==6 and now>=T('2026-12-24 08:00') and 8<=now.hour<12:  # ทุกเช้า ใช้กรอบ 07:00-08:00 ของวันนั้น
+        r=morning(d,now)
         hi,lo=r.h.max(),r.l.min()
         side=1 if b.c>hi else -1 if b.c<lo else 0
         if side:
@@ -84,7 +88,7 @@ def run(d,n):
                          at=now if intrabar else now+pd.Timedelta('15min'))
                 trades+=1; new=True
                 print(f'บอท{n} {now:%d %H:%M} เข้า {"Long" if side==1 else "Short"} {e:,.0f} คูณ {lev}x (ไม้ ${size:,.0f})')
-                log.append(f'{pos["at"]:%H:%M} เข้า {"Long" if side==1 else "Short"} {e:,.0f} คูณ {lev}x')
+                log.append(f'{pos["at"]:%d/%m %H:%M} เข้า {"Long" if side==1 else "Short"} {e:,.0f} คูณ {lev}x')
                 if not intrabar: continue
         if pos is None: continue
         k=pos['side']; bad,good=(b.l,b.h) if k==1 else (b.h,b.l)
@@ -93,11 +97,11 @@ def run(d,n):
         elif not new:
             if pos['left']==1 and k*(good-pos['t1'])>=0:
                 net+=pnl(pos['t1'],.5); pos['left']=.5; pos['sl']=pos['e']
-                print(f'บอท{n} {now:%d %H:%M} ถึง TP1'); log.append(f'{now:%H:%M} ถึง TP1 ปิดครึ่งไม้')
+                print(f'บอท{n} {now:%d %H:%M} ถึง TP1'); log.append(f'{now:%d/%m %H:%M} ถึง TP1 ปิดครึ่งไม้')
             if k*(good-pos['t2'])>=0: out=pos['t2']
         if out is None and now+pd.Timedelta('15min')>=END: out=b.c
         if out is not None:
-            net+=pnl(out,pos['left']); print(f'บอท{n} {now:%d %H:%M} ออก {out:,.0f}'); log.append(f'{now:%H:%M} ออก {out:,.0f}'); pos=None
+            net+=pnl(out,pos['left']); print(f'บอท{n} {now:%d %H:%M} ออก {out:,.0f}'); log.append(f'{now:%d/%m %H:%M} ออก {out:,.0f}'); pos=None
     openp=pnl(d.c.iloc[-1],pos['left']) if pos else 0.0
     return dict(n=n,trades=trades,net=net,open=openp,equity=CAPITAL+net+openp,pos=pos,log=log)
 
@@ -111,7 +115,10 @@ def waiting(n,d):
         h,l=d.h.iloc[-12:].max(),d.l.iloc[-12:].min()
         return 'รอตลาดบีบตัว แล้วทะลุกรอบพร้อมวอลุ่ม',[('กรอบบน',h),('กรอบล่าง',l)]
     if n==5: return 'รอราคาตัดเส้น VWAP แล้วยืนได้',[('VWAP',d.vwap.iloc[-1])]
-    return 'เริ่มหาจังหวะ 08:00 จากกรอบ 07:00–08:00',[]
+    end=d.index[-1]+pd.Timedelta('15min')
+    if 8<=end.hour<12:
+        r=morning(d,end); return 'รอแท่งปิดนอกกรอบเช้านี้ (ถึง 12:00)',[('กรอบบน',r.h.max()),('กรอบล่าง',r.l.min())]
+    return 'หาจังหวะทุกวัน 08:00–12:00 จากกรอบ 07:00–08:00',[]
 
 def chart(d,r):
     x=d[d.index>=START-pd.Timedelta('4h')]; W,H,R=440,190,118
@@ -131,7 +138,7 @@ def chart(d,r):
     o+=f'<circle class="dot" cx="{X(len(x)-1):.1f}" cy="{Y(last):.1f}" r="4.5"/>'
     for (y,s_,c),ty in zip(tags,t): o+=f'<text class="{c}" x="{W-R+8}" y="{ty+4.5:.1f}">{s_}</text>'
     end=x.index[-1]+pd.Timedelta('15min')
-    return o+f'<text class="ax" x="4" y="{H-3}">{x.index[0]+pd.Timedelta("15min"):%H:%M}</text><text class="ax" text-anchor="end" x="{W-R-4}" y="{H-3}">{end:%H:%M}</text></svg>'
+    return o+f'<text class="ax" x="4" y="{H-3}">{x.index[0]+pd.Timedelta("15min"):%d/%m %H:%M}</text><text class="ax" text-anchor="end" x="{W-R-4}" y="{H-3}">{end:%d/%m %H:%M}</text></svg>'
 
 def money(v): return ('+' if v>=.005 else '−' if v<=-.005 else '')+f'${abs(v):,.2f}'
 def cls(v): return 'up' if v>=.005 else 'down' if v<=-.005 else ''
@@ -141,7 +148,7 @@ def report(d,rs,path):
         p,g=r['pos'],r['net']+r['open']
         if p:
             L=p['side']==1; st=f'<b class="chip on">{"▲ Long" if L else "▼ Short"} · คูณ {p["lev"]}x</b>'
-            rows=[('ขนาดไม้',f'${p["size"]*p["left"]:,.0f}'),('วางมาร์จิ้น',f'${p["size"]*p["left"]/p["lev"]:,.2f}'),('เข้าเมื่อ',f'{p["at"]:%H:%M} น.')]
+            rows=[('ขนาดไม้',f'${p["size"]*p["left"]:,.0f}'),('วางมาร์จิ้น',f'${p["size"]*p["left"]/p["lev"]:,.2f}'),('เข้าเมื่อ',f'{p["at"]:%d/%m %H:%M} น.')]
             note=''.join(f'<div class="kv"><span>{a}</span><b>{b}</b></div>' for a,b in rows)
         else:
             done=r['trades']>=2 or d.index[-1]+pd.Timedelta('15min')>=END
@@ -158,7 +165,7 @@ main{display:grid;grid-template-columns:1fr 1fr;gap:18px}section{background:#fff
 .chip{font-size:15px;padding:4px 12px;border-radius:99px;background:#ecebe7;color:#52514e;white-space:nowrap}.chip.on{background:#257de0;color:#fff}.eq{display:flex;align-items:baseline;gap:12px;margin:8px 0 6px}.eq strong{font-size:32px}.up{color:#006c10}.down{color:#b42323}
 svg{width:100%;display:block}.px{fill:none;stroke:#257de0;stroke-width:2;stroke-linejoin:round}.dot{fill:#257de0;stroke:#ffffff;stroke-width:2}.lv{stroke-width:1.25;stroke:#898781}.lv.g{stroke:#0aac23}.lv.b{stroke:#dc3c3d}text{font-size:13.5px;fill:#52514e}text.now{fill:#191919;font-weight:700}text.ax{font-size:12.5px;fill:#6b6a65}
 .note{display:flex;gap:26px;min-height:50px;align-items:center;margin-top:8px;border-top:1px solid #e1e0d9;padding-top:8px;color:#52514e}.kv span{display:block;font-size:14px}.kv b{color:#191919}footer{color:#52514e;font-size:15px;margin-top:18px;line-height:1.6}"""
-    html=f'<!doctype html><html lang="th"><meta charset="utf-8"><title>รายงานบอท BTC</title><style>{css}</style><body><h1>รายงานบอท BTC ทั้ง {len(rs)} ตัว</h1><p>เทรดจำลอง · ทุนบอทละ ${CAPITAL:.0f} · ข้อมูลถึง {end:%d/%m/%Y %H:%M} น. · จบรอบ {END:%d/%m %H:%M} น.</p><div class="tiles">{tiles}</div><main>{cards}</main><footer>กำไร/ขาดทุนรวมไม้ที่ยังไม่ปิด และหักค่าธรรมเนียม 0.1% ต่อรอบแล้ว · เสี่ยงไม่เกิน ${RISK:.0f} ต่อไม้ถ้าออกได้ตรงราคา SL<br>ตัวคูณคิดจากระยะ SL: SL ใกล้คูณมาก SL ไกลคูณน้อย เพดาน {MAX_LEV}x</footer></body></html>'
+    html=f'<!doctype html><html lang="th"><meta charset="utf-8"><title>รายงานบอท BTC</title><style>{css}</style><body><h1>รายงานบอท BTC ทั้ง {len(rs)} ตัว</h1><p>เทรดจำลอง · ทุนบอทละ ${CAPITAL:.0f} · ข้อมูลถึง {end:%d/%m/%Y %H:%M} น. · จบรอบ {END-pd.Timedelta("1min"):%d/%m %H:%M} น.</p><div class="tiles">{tiles}</div><main>{cards}</main><footer>กำไร/ขาดทุนรวมไม้ที่ยังไม่ปิด และหักค่าธรรมเนียม 0.1% ต่อรอบแล้ว · เสี่ยงไม่เกิน ${RISK:.0f} ต่อไม้ถ้าออกได้ตรงราคา SL<br>ตัวคูณคิดจากระยะ SL: SL ใกล้คูณมาก SL ไกลคูณน้อย เพดาน {MAX_LEV}x</footer></body></html>'
     open(path,'w',encoding='utf-8').write(html)
 
 def main(d):

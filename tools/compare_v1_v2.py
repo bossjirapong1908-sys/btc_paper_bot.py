@@ -1,6 +1,7 @@
 import sys,re,io,contextlib,numpy as np,pandas as pd
 src=open('btc_paper_bot.py',encoding='utf-8').read().replace('\nmain(load())','')
 A={};exec(src,A);B={'__name__':'x'};exec(open('btc_paper_bot_v2.py',encoding='utf-8').read(),B)
+B['START'],B['END']=A['START'],A['END']  # เทียบบนช่วงเวลาเดิม
 END=A['END'];idx=pd.date_range(end=END-pd.Timedelta('15min'),periods=1000,freq='15min');same=cap=bad=0;levs=[]
 for seed in range(80):
     g=np.random.default_rng(seed);c=47000*np.exp(np.cumsum(g.normal(0,.0025,1000)));c*=47000/c[930];o=np.r_[c[0],c[:-1]];w=np.abs(g.normal(0,.001,(2,1000)))
