@@ -19,14 +19,15 @@ def load(h,pages=2):
     d=pd.DataFrame([x[:7] for x in R],columns=['t','o','h','l','c','v','ct']).astype(float); d=d[d.ct<now]
     d.index=pd.to_datetime(d.t,unit='ms',utc=True); return d
 
-def run(n,d):
-    r=_run(n,d); step=pd.Timedelta(hours=GRID[n][0])
+def run(n,d,px=None):
+    """px = ราคาล่าสุด ใช้ตีมูลค่าไม้ที่ยังเปิด (ไม่ใส่ = ราคาปิดแท่งล่าสุดของบอท)"""
+    r=_run(n,d,px); step=pd.Timedelta(hours=GRID[n][0])
     if not r['dead'] and d.index[-1]+step+pd.Timedelta('4h')>DEADLINE and pd.Timestamp.now(tz='UTC')>=DEADLINE:
         q=_run(n,d[d.index+step<=DEADLINE])
         if (q['log'] or q['pos']) and q['equity']<=CAPITAL: return dict(q,dead='ครบ 5 วันไม่มีกำไร')
     return r
 
-def _run(n,d):
+def _run(n,d,px=None):
     hrs,f,_=GRID[n]; b=RES['bots'][str(n)]; eq=peak=CAPITAL; log=[]; dead='ไม่ผ่านรอบคัดเลือก' if b['verdict']=='ตกรอบ' else ''
     r=dict(n=n,verdict=b['verdict'],log=log,pos=None,open=0.0)
     if not dead:
@@ -39,7 +40,7 @@ def _run(n,d):
             elif len(log)>=KILL_N and eq<=CAPITAL: dead=f'ครบ {len(log)} ไม้ยังไม่กำไร'
             if dead: break
         if op and not dead:
-            size=min(eq*RISK/op['r'],eq*MAX_LEV); s,e=op['side'],op['e']; px=d.c.iloc[-1]
+            size=min(eq*RISK/op['r'],eq*MAX_LEV); s,e=op['side'],op['e']; px=d.c.iloc[-1] if px is None else px
             r['open']=size*(s*(px-e)/e-FEE-FUND*hrs*(len(d)-1-op['i0']))
             r['pos']=dict(op,size=size,lev=max(1,math.ceil(size/eq-1e-9)),at=(d.index[op['i0']]+step).tz_convert('Asia/Bangkok'))
     return dict(r,equity=eq+r['open'],dead=dead)
@@ -76,6 +77,6 @@ footer{border-top:1px solid #ddd;padding-top:10px;margin-top:6px}footer strong{f
     open(os.path.join(HERE,'btc_report_v3.html'),'w',encoding='utf-8').write(html)
 
 if __name__=='__main__':
-    D={h:load(h) for h in (1,4)}; rs=[run(n,D[GRID[n][0]]) for n in GRID]; now=(D[1].index[-1]+pd.Timedelta('1h')).tz_convert('Asia/Bangkok')
+    D={h:load(h) for h in (1,4)}; rs=[run(n,D[GRID[n][0]],D[1].c.iloc[-1]) for n in GRID]; now=(D[1].index[-1]+pd.Timedelta('1h')).tz_convert('Asia/Bangkok')
     for r in rs: print(f"บอท{r['n']} {NAMES[r['n']]} [{r['verdict']}] ทุน ${r['equity']:.2f} ปิด {len(r['log'])} ไม้",('ถูกกำจัด: '+r['dead']) if r['dead'] else r['pos'] or 'รอสัญญาณ')
     report(rs,now,D[1].c.iloc[-1])

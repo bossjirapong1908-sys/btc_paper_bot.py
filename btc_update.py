@@ -13,8 +13,8 @@ def rows():
     a.report(d,A,os.path.join(HERE,'btc_report.html'))
     for r in A:
         R.append(dict(gen=2,n=r['n'],name=a.NAMES[r['n']],eq=r['equity'],g=r['equity']-a.CAPITAL,n_trades=r['trades'],pos=r['pos'],dead=''))
-    D={h:b.load(h) for h in (1,4)}; B=[b.run(n,D[b.GRID[n][0]]) for n in b.GRID]
-    b.report(B,(D[1].index[-1]+pd.Timedelta('1h')).tz_convert('Asia/Bangkok'),D[1].c.iloc[-1])
+    D={h:b.load(h) for h in (1,4)}; px=d.c.iloc[-1]; B=[b.run(n,D[b.GRID[n][0]],px) for n in b.GRID]
+    b.report(B,d.index[-1]+pd.Timedelta('15min'),px)
     for r in B:
         R.append(dict(gen=3,n=r['n'],name=b.NAMES[r['n']],eq=r['equity'],g=r['equity']-b.CAPITAL,n_trades=len(r['log'])+bool(r['pos']),pos=r['pos'],dead=r['dead']))
     return R,d
