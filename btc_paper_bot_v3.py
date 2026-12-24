@@ -1,10 +1,11 @@
 """บอทรุ่น 3: วิธีที่ผ่านการคัดจาก research/ เทรดจำลองต่อเนื่อง ทุนบอทละ $20 ตั้งตัวคูณเอง
-กติกากำจัด: ตกรอบคัดเลือก หรือทุนถอยจากจุดสูงสุดเกิน 30% หรือครบ 20 ไม้แล้วยังไม่กำไร"""
+กติกากำจัด: ตกรอบคัดเลือก หรือทุนถอยจากจุดสูงสุดเกิน 30% หรือครบ 20 ไม้แล้วยังไม่กำไร หรือครบ 5 วันแล้วเทรดไม่มีกำไร"""
 import json,math,os,sys,requests,pandas as pd
 HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,os.path.join(HERE,'research'))
 from strategies import GRID,NAMES,FEE,FUND,simulate
 CAPITAL,RISK,MAX_LEV,KILL_DD,KILL_N=20.0,.02,10,.30,20
 START=pd.Timestamp('2026-12-24 08:00',tz='Asia/Bangkok')
+DEADLINE=START+pd.Timedelta('5D')   # ครบ 5 วัน ตัวที่เทรดแล้วไม่กำไรถูกตัด
 RES=json.load(open(os.path.join(HERE,'research','results.json'),encoding='utf-8'))
 HOW={1:'ทะลุจุดสูง/ต่ำ 20 แท่งตามเทรนด์ (Dennis, Donchian)',2:'ซื้อย่อด้วย RSI 2 (Connors)',3:'จับราคาหลอกทะลุแล้วกลับ (Raschke)',
      4:'รอตลาดบีบแล้วเกาะแรงระเบิด (Bollinger)',5:'โมเมนตัมคู่ VWAP 7 วัน (Moskowitz)',6:'ทะลุราคาเปิด 07:00 (Williams, Crabel)'}
@@ -19,6 +20,13 @@ def load(h,pages=2):
     d.index=pd.to_datetime(d.t,unit='ms',utc=True); return d
 
 def run(n,d):
+    r=_run(n,d); step=pd.Timedelta(hours=GRID[n][0])
+    if not r['dead'] and d.index[-1]+step+pd.Timedelta('4h')>DEADLINE and pd.Timestamp.now(tz='UTC')>=DEADLINE:
+        q=_run(n,d[d.index+step<=DEADLINE])
+        if (q['log'] or q['pos']) and q['equity']<=CAPITAL: return dict(q,dead='ครบ 5 วันไม่มีกำไร')
+    return r
+
+def _run(n,d):
     hrs,f,_=GRID[n]; b=RES['bots'][str(n)]; eq=peak=CAPITAL; log=[]; dead='ไม่ผ่านรอบคัดเลือก' if b['verdict']=='ตกรอบ' else ''
     r=dict(n=n,verdict=b['verdict'],log=log,pos=None,open=0.0)
     if not dead:
@@ -63,7 +71,7 @@ main{display:grid;grid-template-columns:1fr 1fr;gap:18px}section{background:#fff
 svg{width:100%;display:block}polyline{fill:none;stroke:#257de0;stroke-width:2;stroke-linejoin:round}circle{fill:#257de0;stroke:#fff;stroke-width:2}.z{stroke:#aaa}text{font-size:14px;font-weight:700;fill:#191919}
 footer{border-top:1px solid #ddd;padding-top:10px;margin-top:6px}footer strong{font-size:25px}footer span,footer div{color:#555}.end{color:#555;margin-top:18px;line-height:1.65;font-size:15px}"""
     t=[('ยังรอด',f'{len(alive)} จาก {len(rs)} ตัว'),('ทุนรวมตัวที่รอด',f'${tot:,.2f}'),('กำไรตั้งแต่เริ่มรุ่น 3',money(tot-CAPITAL*len(alive))),('ราคา BTC',f'{px:,.0f}')]
-    html=f'''<!doctype html><html lang="th"><meta charset="utf-8"><title>บอท BTC รุ่น 3</title><style>{css}</style><body><h1>บอท BTC รุ่น 3: ผลคัดเลือกและสถานะ</h1><div class="sub">เทรดจำลอง · ทุนบอทละ ${CAPITAL:.0f} · เริ่ม {START:%d/%m/%Y %H:%M} น. · ข้อมูลถึง {now:%d/%m/%Y %H:%M} น.</div>
+    html=f'''<!doctype html><html lang="th"><meta charset="utf-8"><title>บอท BTC รุ่น 3</title><style>{css}</style><body><h1>บอท BTC รุ่น 3: ผลคัดเลือกและสถานะ</h1><div class="sub">เทรดจำลอง · ทุนบอทละ ${CAPITAL:.0f} · เริ่ม {START:%d/%m/%Y %H:%M} น. · ตัดสิน {DEADLINE:%d/%m %H:%M} น. · ข้อมูลถึง {now:%d/%m/%Y %H:%M} น.</div>
 <div class="tiles">{"".join(f"<div><span>{a}</span><b>{b}</b></div>" for a,b in t)}</div><main>{cards}</main><div class="end">ผลย้อนหลังคิดที่ความเสี่ยง 2% ต่อไม้ หักค่าธรรมเนียม 0.1% ต่อรอบและค่าถือสัญญา · ช่วงสอบ ถือ BTC เฉยๆ ได้ {RES["hold"]:+.0f}%<br>ทัณฑ์บน = กำไรช่วงสอบ แต่ผลเปราะเมื่อต้นทุนเพิ่มเท่าตัวหรือเปลี่ยนค่าเล็กน้อย · ผลในอดีตไม่รับประกันอนาคต</div></body></html>'''
     open(os.path.join(HERE,'btc_report_v3.html'),'w',encoding='utf-8').write(html)
 

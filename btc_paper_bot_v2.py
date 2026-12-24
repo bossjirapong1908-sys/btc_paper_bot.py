@@ -2,7 +2,7 @@ import math, os, requests, pandas as pd, numpy as np
 CAPITAL,RISK,MAX_LEV=20.0,5.0,50  # ทุนต่อบอท, เสี่ยงต่อไม้ ($), เพดานตัวคูณ
 BKK='Asia/Bangkok'
 T=lambda s: pd.Timestamp(s,tz=BKK)
-START,END=T('2026-12-23 21:30'),T('2026-12-28 00:00')  # จบสิ้นวันอาทิตย์ที่ 27
+START,END=T('2026-12-23 21:30'),T('2026-12-29 08:00')  # เส้นตาย 5 วัน พร้อมรุ่น 3
 def load():
     r=requests.get('https://data-api.binance.vision/api/v3/klines',params=dict(
         symbol='BTCUSDT',interval='15m',limit=1000,endTime=int(END.timestamp()*1000)-1),timeout=20)
@@ -165,7 +165,7 @@ main{display:grid;grid-template-columns:1fr 1fr;gap:18px}section{background:#fff
 .chip{font-size:15px;padding:4px 12px;border-radius:99px;background:#ecebe7;color:#52514e;white-space:nowrap}.chip.on{background:#257de0;color:#fff}.eq{display:flex;align-items:baseline;gap:12px;margin:8px 0 6px}.eq strong{font-size:32px}.up{color:#006c10}.down{color:#b42323}
 svg{width:100%;display:block}.px{fill:none;stroke:#257de0;stroke-width:2;stroke-linejoin:round}.dot{fill:#257de0;stroke:#ffffff;stroke-width:2}.lv{stroke-width:1.25;stroke:#898781}.lv.g{stroke:#0aac23}.lv.b{stroke:#dc3c3d}text{font-size:13.5px;fill:#52514e}text.now{fill:#191919;font-weight:700}text.ax{font-size:12.5px;fill:#6b6a65}
 .note{display:flex;gap:26px;min-height:50px;align-items:center;margin-top:8px;border-top:1px solid #e1e0d9;padding-top:8px;color:#52514e}.kv span{display:block;font-size:14px}.kv b{color:#191919}footer{color:#52514e;font-size:15px;margin-top:18px;line-height:1.6}"""
-    html=f'<!doctype html><html lang="th"><meta charset="utf-8"><title>รายงานบอท BTC</title><style>{css}</style><body><h1>รายงานบอท BTC ทั้ง {len(rs)} ตัว</h1><p>เทรดจำลอง · ทุนบอทละ ${CAPITAL:.0f} · ข้อมูลถึง {end:%d/%m/%Y %H:%M} น. · จบรอบ {END-pd.Timedelta("1min"):%d/%m %H:%M} น.</p><div class="tiles">{tiles}</div><main>{cards}</main><footer>กำไร/ขาดทุนรวมไม้ที่ยังไม่ปิด และหักค่าธรรมเนียม 0.1% ต่อรอบแล้ว · เสี่ยงไม่เกิน ${RISK:.0f} ต่อไม้ถ้าออกได้ตรงราคา SL<br>ตัวคูณคิดจากระยะ SL: SL ใกล้คูณมาก SL ไกลคูณน้อย เพดาน {MAX_LEV}x</footer></body></html>'
+    html=f'<!doctype html><html lang="th"><meta charset="utf-8"><title>รายงานบอท BTC</title><style>{css}</style><body><h1>รายงานบอท BTC ทั้ง {len(rs)} ตัว</h1><p>เทรดจำลอง · ทุนบอทละ ${CAPITAL:.0f} · ข้อมูลถึง {end:%d/%m/%Y %H:%M} น. · ตัดสิน {END:%d/%m %H:%M} น.</p><div class="tiles">{tiles}</div><main>{cards}</main><footer>กำไร/ขาดทุนรวมไม้ที่ยังไม่ปิด และหักค่าธรรมเนียม 0.1% ต่อรอบแล้ว · เสี่ยงไม่เกิน ${RISK:.0f} ต่อไม้ถ้าออกได้ตรงราคา SL<br>ตัวคูณคิดจากระยะ SL: SL ใกล้คูณมาก SL ไกลคูณน้อย เพดาน {MAX_LEV}x</footer></body></html>'
     open(path,'w',encoding='utf-8').write(html)
 
 def main(d):

@@ -4,3 +4,4 @@ node_modules/
 .env
 btc_report_v3.html
 *.pkl
+btc_update.html
